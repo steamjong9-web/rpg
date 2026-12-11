@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>리부트 김해 · 교사용 입장 코드</title>
+<style>
+:root{--bg:#0b1220;--card:#111c36;--line:#2a3a63;--ac:#77ddcc;--tx:#eaf0ff;--mut:#9fb0d6;--warn:#ffd24a;--bad:#ff8a8a;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;line-height:1.55}
+main{max-width:640px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:22px;margin:6px 0 2px}
+.sub{color:var(--mut);font-size:14px;margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.card h2{font-size:15px;margin:0 0 10px;color:var(--ac)}
+.state{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pill{padding:3px 12px;border-radius:99px;font-weight:700;font-size:14px}
+.pill.on{background:#12493f;color:#8ff5dc;border:1px solid #2e8f7c}
+.pill.off{background:#3a2330;color:#ffb0b0;border:1px solid #8f3e4e}
+.pill.wait{background:#2a3350;color:var(--mut);border:1px solid var(--line)}
+.big{font-size:clamp(44px,15vw,84px);font-weight:800;letter-spacing:.14em;text-align:center;color:#fff;background:#0a1430;border:2px dashed var(--ac);border-radius:14px;padding:12px 8px;margin:12px 0 6px;word-break:break-all}
+.hint{font-size:13px;color:var(--mut);margin:4px 0}
+label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
+input,select{width:100%;padding:11px 12px;font-size:16px;border-radius:9px;border:1.5px solid var(--line);background:#0b1430;color:var(--tx);font-family:inherit}
+input:focus,select:focus{outline:2px solid var(--ac);outline-offset:1px}
+.row{display:flex;gap:8px}.row>*{flex:1}.row .fix{flex:0 0 auto}
+button{font:inherit;font-weight:700;cursor:pointer;border-radius:9px;border:1.5px solid var(--line);background:#1a2a52;color:var(--tx);padding:11px 14px}
+button:hover{border-color:var(--ac)}
+button.pri{background:var(--ac);border-color:var(--ac);color:#06201b;width:100%;margin-top:14px;font-size:17px;padding:13px}
+button.dan{background:#3a2330;border-color:#8f3e4e;color:#ffd0d0}
+.acts{display:flex;gap:8px;margin-top:12px}.acts button{flex:1}
+#msg{min-height:22px;font-size:14px;margin:8px 0 0}
+#msg.err{color:var(--bad)}#msg.ok{color:#8ff5dc}
+details summary{cursor:pointer;color:var(--ac);font-weight:700}
+pre{background:#0a1430;border:1px solid var(--line);border-radius:9px;padding:12px;overflow:auto;font-size:13px;white-space:pre-wrap;word-break:break-all}
+ol{padding-left:20px;margin:8px 0}li{margin:4px 0;font-size:14px}
+</style>
+</head>
+<body>
+<main>
+  <h1>🔑 리부트 김해 · 입장 코드</h1>
+  <p class="sub">여기서 코드를 열면, 코드를 아는 학생만 정해진 시간 동안 게임을 할 수 있어요.</p>
+
+  <section class="card" id="status">
+    <h2>지금 상태</h2>
+    <div class="state"><span class="pill wait" id="pill">확인 중…</span><span id="until" class="hint"></span></div>
+    <div id="codeBox" style="display:none">
+      <div class="big" id="bigCode"></div>
+      <p class="hint" style="text-align:center">교실 화면에 띄우거나 칠판에 적어 주세요. (학생에게 코드를 알려 준 시점부터 시간이 흘러요)</p>
+    </div>
+    <p class="hint" id="noCode" style="display:none">이 기기에서 만든 코드가 아니라서 코드를 보여 줄 수 없어요. 새로 열면 새 코드가 만들어져요.</p>
+    <div class="acts" id="liveActs" style="display:none">
+      <button id="ext">+10분 연장</button>
+      <button id="lockBtn" class="dan">지금 잠그기</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>새 코드로 열기</h2>
+    <label for="key">교사 키 <span style="opacity:.7">(Firebase 규칙에 적은 비밀 문자열)</span></label>
+    <input id="key" type="password" autocomplete="off" placeholder="교사 키 입력">
+    <label style="display:flex;gap:8px;align-items:center;margin:6px 0 0"><input id="rem" type="checkbox" style="width:auto"> 이 기기에서 기억하기</label>
+
+    <label for="code">오늘의 코드 <span style="opacity:.7">(비워 두면 자동으로 만들어요)</span></label>
+    <div class="row">
+      <input id="code" maxlength="12" autocomplete="off" placeholder="예: K7M2P" style="text-transform:uppercase">
+      <button class="fix" id="gen" type="button">자동 생성</button>
+    </div>
+
+    <label for="dur">열어 둘 시간</label>
+    <select id="dur">
+      <option value="30">30분</option>
+      <option value="45">45분</option>
+      <option value="60" selected>60분</option>
+      <option value="90">90분</option>
+      <option value="120">2시간</option>
+      <option value="600">하루 종일 (10시간)</option>
+    </select>
+
+    <button class="pri" id="openBtn">코드 열기</button>
+    <p id="msg"></p>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary>처음 한 번만: Firebase 규칙 설정</summary>
+      <ol>
+        <li>Firebase 콘솔 → Realtime Database → <b>규칙</b> 탭을 열어요.</li>
+        <li>기존 규칙(랭킹 등)은 그대로 두고, <code>"rules": {</code> 안에 아래 <b>access</b> 블록을 추가해요. <b>'여기에_교사키'</b>는 나만 아는 문자열로 바꿔요.</li>
+        <li>맨 위(루트)에 <code>".read": true</code>, <code>".write": true</code> 가 있다면 access도 누구나 쓸 수 있게 되니, 랭킹·방 경로별로만 허용하도록 나눠 주세요.</li>
+        <li>[게시] 후, 위의 '교사 키' 칸에 같은 문자열을 입력해요.</li>
+      </ol>
+<pre id="rules">"access": {
+  ".write": "newData.child('k').val() === '여기에_교사키'",
+  "pub": { ".read": true }
+}</pre>
+      <button id="copyRules" type="button">규칙 복사</button>
+    </details>
+  </section>
+</main>
+
+<script>
+const DB='https://reboot-60a1d-default-rtdb.asia-southeast1.firebasedatabase.app';
+const ACC=DB+'/access.json',PUB=DB+'/access/pub.json';
+const $=i=>document.getElementById(i);
+const AL='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+let pub=null,tick=null;
+
+const sha=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(x=>x.toString(16).padStart(2,'0')).join('');
+const gen=()=>{const a=new Uint8Array(5);crypto.getRandomValues(a);return[...a].map(v=>AL[v%AL.length]).join('')};
+const rnd=()=>[...crypto.getRandomValues(new Uint8Array(8))].map(v=>v.toString(16).padStart(2,'0')).join('');
+const say=(t,c)=>{const m=$('msg');m.textContent=t;m.className=c||''};
+const hm=ms=>{const d=new Date(ms);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const expOf=p=>p&&p.t0?(+p.t0)+(+p.dur||0)*6e4:0;
+
+try{const k=localStorage.getItem('admKey');if(k){$('key').value=k;$('rem').checked=true}}catch(e){}
+const getKey=()=>$('key').value.trim();
+
+async function write(body){
+  const r=await fetch(ACC,{method:'PUT',body:JSON.stringify(body)});
+  if(r.status==401||r.status==403)throw new Error('쓸 수 없어요. 교사 키가 맞는지, Firebase 규칙을 게시했는지 확인해 주세요.');
+  if(!r.ok)throw new Error('저장에 실패했어요. (오류 '+r.status+')');
+}
+async function load(){
+  try{const r=await fetch(PUB+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;pub=await r.json()}
+  catch(e){pub=undefined}
+  await render()
+}
+async function render(){
+  const pill=$('pill'),until=$('until');
+  if(pub===undefined){pill.className='pill wait';pill.textContent='연결 실패';until.textContent='인터넷 또는 Firebase 읽기 규칙을 확인해 주세요.';$('codeBox').style.display=$('liveActs').style.display=$('noCode').style.display='none';return}
+  const exp=expOf(pub),open=!!(pub&&pub.h&&exp>Date.now());
+  pill.className='pill '+(open?'on':'off');pill.textContent=open?'열려 있음':'잠김';
+  $('liveActs').style.display=open?'flex':'none';
+  if(!open){until.textContent=pub&&pub.h?'마지막 종료 '+hm(exp):'아직 열린 적이 없어요';$('codeBox').style.display=$('noCode').style.display='none';return}
+  const left=Math.max(0,Math.ceil((exp-Date.now())/6e4));
+  until.textContent=hm(exp)+'까지 · '+left+'분 남음';
+  let last=null;try{last=JSON.parse(localStorage.getItem('admLast')||'null')}catch(e){}
+  let match=false;
+  try{match=last&&last.code&&(await sha(last.code+'|'+pub.s))===pub.h}catch(e){}
+  $('codeBox').style.display=match?'block':'none';$('noCode').style.display=match?'none':'block';
+  if(match)$('bigCode').textContent=last.code;
+}
+function remember(){try{if($('rem').checked)localStorage.setItem('admKey',getKey());else localStorage.removeItem('admKey')}catch(e){}}
+
+$('gen').onclick=()=>{$('code').value=gen()};
+$('openBtn').onclick=async()=>{
+  const key=getKey();if(!key)return say('교사 키를 입력해 주세요.','err');
+  let code=$('code').value.replace(/\s+/g,'').toUpperCase();if(!code){code=gen();$('code').value=code}
+  if(code.length<4)return say('코드는 4글자 이상으로 해 주세요.','err');
+  const dur=+$('dur').value,s=rnd();
+  say('저장 중…');
+  try{
+    const h=await sha(code+'|'+s);
+    await write({k:key,pub:{h,s,dur,t0:{'.sv':'timestamp'}}});
+    remember();localStorage.setItem('admLast',JSON.stringify({code}));
+    say('열었어요! 코드: '+code,'ok');await load();
+  }catch(e){say(e.message||'오류가 났어요.','err')}
+};
+$('lockBtn').onclick=async()=>{
+  const key=getKey();if(!key)return say('위에서 교사 키를 입력해 주세요.','err');
+  if(!confirm('지금 바로 잠글까요? 학생들은 게임이 멈추고 저장돼요.'))return;
+  try{await write({k:key,pub:{h:'',s:'',dur:0,t0:{'.sv':'timestamp'}}});remember();say('잠갔어요.','ok');await load()}catch(e){say(e.message,'err')}
+};
+$('ext').onclick=async()=>{
+  const key=getKey();if(!key)return say('위에서 교사 키를 입력해 주세요.','err');
+  if(!pub||!pub.h)return;
+  try{await write({k:key,pub:{h:pub.h,s:pub.s,t0:pub.t0,dur:(+pub.dur||0)+10}});remember();say('10분 연장했어요.','ok');await load()}catch(e){say(e.message,'err')}
+};
+$('copyRules').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText($('rules').textContent).then(()=>{$('copyRules').textContent='복사했어요'})};
+
+load();setInterval(load,15000);
+</script>
+</body>
+</html>

@@ -79,6 +79,98 @@ addEventListener('visibilitychange',()=>{if(!document.hidden){sync();check()}});
 addEventListener('focus',check);
 })();
 </script>
+<script>
+/* ===== 오늘의 코드: 선생님이 관리자 페이지(admin.html)에서 열어 준 동안, 코드를 입력한 학생만 게임을 할 수 있어요 ===== */
+(()=>{
+const ACCESS_ON=true; /* false 로 바꾸면 코드 입력 없이 열려요 */
+if(!ACCESS_ON)return;
+const DB='https://reboot-60a1d-default-rtdb.asia-southeast1.firebasedatabase.app',U=DB+'/access/pub.json',LS='rbAccessPass';
+let off=0,glocked=true,box=null,msg=null,pub=null,net=1,tries=0,wait=0,busy=0,pass=null,shown='',inp=null,errEl=null;
+try{pass=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){}
+const now=()=>Date.now()+off;
+const expOf=p=>p&&p.t0?(+p.t0)+(+p.dur||0)*6e4:0;
+const isOpen=p=>!!(p&&p.h&&expOf(p)>now());
+const norm=s=>String(s||'').replace(/\s+/g,'').toUpperCase();
+async function sha(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+
+/* 서버 시간으로 보정 (기기 시계를 바꿔서 우회하는 것을 방지) */
+function sync(){if(!/^https?:/.test(location.protocol))return Promise.resolve();
+  return fetch(location.href.split('#')[0].split('?')[0],{method:'HEAD',cache:'no-store'}).then(r=>{
+    const d=Date.parse(r.headers.get('date')||''),a=+r.headers.get('age')||0;if(d==d)off=d+a*1000-Date.now()}).catch(()=>{})}
+async function load(){try{const r=await fetch(U+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;pub=await r.json();net=1}catch(e){net=0}}
+
+function ensureBox(){
+  if(box||!document.body)return;
+  box=document.createElement('div');
+  box.style.cssText='position:fixed;inset:0;z-index:2147483646;background:#0b1220;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;font-family:Pretendard,"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+  msg=document.createElement('div');msg.style.cssText='max-width:420px;width:100%';box.appendChild(msg);document.body.appendChild(box);
+  ['pointerdown','pointermove','pointerup','touchstart','touchmove','mousedown','mousemove'].forEach(t=>box.addEventListener(t,e=>e.stopPropagation()));
+  if(shown)paint(shown)}
+function paint(mode){
+  shown=mode;ensureBox();if(!msg)return;inp=errEl=null;
+  const big=(ic,t,s)=>'<div style="font-size:54px;margin-bottom:6px">'+ic+'</div><div style="font-size:22px;font-weight:800;margin-bottom:10px">'+t+'</div><div style="font-size:15px;line-height:1.7;opacity:.85">'+s+'</div>';
+  const btn=(id,t)=>'<button id="'+id+'" class="mb" style="margin-top:14px">'+t+'</button>';
+  if(mode=='check'){msg.innerHTML=big('⏳','확인하고 있어요','잠시만 기다려 주세요.')}
+  else if(mode=='net'){msg.innerHTML=big('📡','인터넷 연결을 확인해 주세요','학교 와이파이에 연결된 뒤 다시 시도해 주세요.')+btn('gtry','다시 시도');$id('gtry').onclick=refresh}
+  else if(mode=='closed'){msg.innerHTML=big('🔒','지금은 열려 있지 않아요','게임은 선생님이 수업 시간에 열어 줄 때만 할 수 있어요.<br>진행 상황은 저장되어 있어요.')+btn('gtry','다시 확인');$id('gtry').onclick=refresh}
+  else if(mode=='code'){
+    msg.innerHTML=big('🔑','오늘의 코드를 입력하세요','선생님이 알려 준 코드를 입력해 주세요.')
+      +'<input id="gcode" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="코드 입력" style="margin-top:14px"><br><button id="gok" class="mb">입장하기</button>'
+      +'<p id="gerr" style="color:#ff8a8a;min-height:20px;font-size:13px;margin:6px 0 0"></p>';
+    inp=$id('gcode');errEl=$id('gerr');$id('gok').onclick=submit;inp.onkeydown=e=>{if(e.key=='Enter')submit()};setTimeout(()=>{try{inp.focus()}catch(e){}},50)}
+}
+const $id=i=>document.getElementById(i);
+const err=t=>{if(errEl)errEl.textContent=t};
+
+function lock(mode){
+  if(!glocked){glocked=true;
+    try{if(typeof G!='undefined'&&G&&sc=='play'&&!AR)sv(0)}catch(e){}  /* 진행 상황 저장 */
+    try{AC&&AC.suspend()}catch(e){}}
+  if(shown!==mode)paint(mode)}
+function unlock(){
+  if(!glocked)return;glocked=false;shown='';
+  if(box){box.remove();box=msg=null}
+  try{AC&&AC.resume()}catch(e){}}
+
+async function refresh(){
+  await load();
+  if(net){
+    if(isOpen(pub)&&pass&&pass.h===pub.h)return unlock();
+    return lock(isOpen(pub)?'code':'closed')}
+  /* 연결이 끊겼을 때: 이미 코드를 입력했고 시간이 남아 있으면 계속 할 수 있어요 */
+  if(pass&&pass.h&&expOf(pass)>now())return unlock();
+  lock('net')}
+
+async function submit(){
+  if(busy||!inp)return;
+  if(now()<wait){err('잠시 뒤에 다시 입력해 주세요.');return}
+  const v=norm(inp.value);if(!v){err('코드를 입력해 주세요.');return}
+  busy=1;err('확인 중…');
+  await load();
+  if(!net){busy=0;return paint('net')}
+  if(!isOpen(pub)){busy=0;return paint('closed')}
+  let ok=false;
+  try{ok=(await sha(v+'|'+pub.s))===pub.h}catch(e){busy=0;err('이 주소에서는 코드를 확인할 수 없어요. (https 주소로 접속해 주세요)');return}
+  busy=0;
+  if(ok){pass={h:pub.h,t0:pub.t0,dur:pub.dur};try{localStorage.setItem(LS,JSON.stringify(pass))}catch(e){}tries=0;unlock()}
+  else{tries++;if(tries>=5){tries=0;wait=now()+30000;err('5번 틀렸어요. 30초 뒤에 다시 입력해 주세요.')}else err('코드가 맞지 않아요. 다시 확인해 주세요.')}}
+
+/* 잠긴 동안 게임 진행과 입력을 모두 멈춤 */
+const raf2=window.requestAnimationFrame.bind(window);
+window.requestAnimationFrame=cb=>raf2(t=>glocked?window.requestAnimationFrame(cb):cb(t));
+['keydown','keyup','pointerdown','pointermove','touchstart','touchmove','mousedown','mousemove','click','wheel','contextmenu']
+  .forEach(t=>addEventListener(t,e=>{if(glocked&&!(box&&box.contains(e.target))){e.stopImmediatePropagation();e.stopPropagation()}},{capture:true,passive:false}));
+
+document.addEventListener('DOMContentLoaded',ensureBox);
+paint('check');
+sync().then(refresh);
+setInterval(()=>{if(!glocked)refresh()},20000);              /* 코드가 바뀌었는지 20초마다 확인 */
+setInterval(()=>{if(!glocked&&!(pass&&expOf(pass)>now()))refresh()},5000);  /* 시간이 끝나면 바로 잠금 */
+setInterval(()=>{if(glocked&&shown!='check')refresh()},15000);
+addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+addEventListener('focus',()=>{refresh()});
+})();
+</script>
 
 <canvas id="c"></canvas><div id="sb"></div><div id="sk"></div>
 <button id="mn" data-k="M">≡</button><button id="fs" onclick="toggleFS()">⛶</button>
@@ -364,7 +456,8 @@ TOT.forEach(([x,y],i)=>{if(G.got['t'+i])return;const o=mkE0(6,x*T+16,y*T+16,zi(x
 /* 전투 */
 const spk=(x,y,c,n=6)=>{for(let i=0;i<n;i++)PT.push({x,y,vx:rn(-2,2),vy:rn(-2.4,1.2),l:20+rn(0,14),c})};
 const blk=(x,y,h)=>{for(const[a,b]of[[-h,-3],[h,-3],[-h,2],[h,2]]){const tx=(x+a)/T|0,ty=(y+b)/T|0;if(x+a<0||y+b<0||tx>=MW||ty>=MH||SOL.has(M[ty][tx]))return 1}return 0};
-function can(o,x,y){const r=Math.min(o.r||6,10);if(AR)return Math.hypot(x,y)<AR.R-r-4&&!(AR.ob&&obHit(x,y,r));if(blk(x,y,r))return 0;if(o!==G&&!o.boss&&o.k!=7&&inY(x,y,24))return 0;if(o===G)for(const n of NP)if(Math.hypot(x-(n.x*T+16),y-(n.y*T+20))<13)return 0;return 1}
+function obOK(o,x,y,r){if(!AR||!AR.ob)return 1;for(const b of AR.ob){const nd=Math.hypot(x-b.x,y-b.y);if(nd<b.r+r){const od=o.x===undefined?-1:Math.hypot(o.x-b.x,o.y-b.y);if(!(od>=0&&od<b.r+r&&nd>od))return 0}}return 1}
+function can(o,x,y){const r=Math.min(o.r||6,10);if(AR)return Math.hypot(x,y)<AR.R-r-4&&obOK(o,x,y,r);if(blk(x,y,r))return 0;if(o!==G&&!o.boss&&o.k!=7&&inY(x,y,24))return 0;if(o===G)for(const n of NP)if(Math.hypot(x-(n.x*T+16),y-(n.y*T+20))<13)return 0;return 1}
 function mv(o,dx,dy){if(can(o,o.x+dx,o.y))o.x+=dx;if(can(o,o.x,o.y+dy))o.y+=dy}
 const nearest=r=>{let b=null,bd=r;for(const o of E)if(!o.dead&&(!o.boss||o.act)){const d=dst(o,G);if(d<bd){bd=d;b=o}}return b};
 function tgt(){if(K.S)return{x:G.x+Math.cos(G.a)*160,y:G.y+Math.sin(G.a)*160};if(MO.on){const wx=mwx(),wy=mwy();let o=null,bd=90;for(const e of E)if(!e.dead&&(!e.boss||e.act)){const d=Math.hypot(e.x-wx,e.y-wy);if(d<bd){bd=d;o=e}}if(o)return{x:o.x,y:o.y};const dx=wx-G.x,dy=wy-G.y,d=Math.hypot(dx,dy)||1,m=Math.min(d,240);return{x:G.x+dx/d*m,y:G.y+dy/d*m}}const o=nearest(230);return o?{x:o.x,y:o.y}:{x:G.x+Math.cos(G.a)*90,y:G.y+Math.sin(G.a)*90}}
@@ -1490,9 +1583,19 @@ function wvSpawn(){
   }
   const m={t:'wv',w,z,ly,bs:P0.bi>=0?1:0};coCast(m);coWv(m)
 }
+function coUnstuck(){
+  if(!AR||!AR.ob||!G)return;const r=Math.min(G.r||6,10)+3,lim=AR.R-r-8;
+  for(let k=0;k<10;k++){let mvd=0;
+    for(const b of AR.ob){const dx=G.x-b.x,dy=G.y-b.y,d=Math.hypot(dx,dy),need=b.r+r;if(d<need){const a=d>.01?Math.atan2(dy,dx):Math.random()*6.283;G.x=b.x+Math.cos(a)*(need+1);G.y=b.y+Math.sin(a)*(need+1);mvd=1}}
+    const h=Math.hypot(G.x,G.y);if(h>lim){G.x*=lim/h;G.y*=lim/h;mvd=1}
+    if(!mvd)return}
+  /* 그래도 끼어 있으면 안전한 자리로 옮겨요 */
+  for(let j=0;j<24;j++){const q=j*.5236,rr=40+(j%3)*30,x=Math.cos(q)*rr,y=Math.sin(q)*rr;if(!obHit(x,y,r+2)){G.x=x;G.y=y;return}}
+  G.x=0;G.y=lim
+}
 function coWv(m){
   CO.vw='';unmod();CO.w=m.w;
-  AR.i=m.z;AR.ob=(PVL[m.ly]||PVL[0]).ob.map(b=>({...b}));AR.bt=0;
+  AR.i=m.z;AR.ob=(PVL[m.ly]||PVL[0]).ob.map(b=>({...b}));AR.bt=0;coUnstuck();
   BN={t:0,s:(m.bs?'BOSS WAVE ':'WAVE ')+m.w};ts('🗺 '+(PVL[m.ly]||PVL[0]).n+' · '+ZN[m.z]);bp(150,.3,.08,'sawtooth')
 }
 function wvClear(){
