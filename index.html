@@ -38,8 +38,9 @@ const raf=window.requestAnimationFrame.bind(window);
 window.requestAnimationFrame=cb=>raf(t=>on?cb(t):window.requestAnimationFrame(cb));
 ['keydown','keyup','pointerdown','pointermove','touchstart','touchmove','mousedown','mousemove','click','wheel','contextmenu']
   .forEach(t=>addEventListener(t,e=>{if(!on&&!(bg&&bg.contains(e.target))&&e.target!==btn){e.stopImmediatePropagation();e.stopPropagation()}},{capture:true,passive:false}));
+function vis(){try{if(btn)btn.style.display=(!on||sc=='title')?'':'none'}catch(e){if(btn)btn.style.display=''}}
 function apply(v){
-  const was=on; on=v!==false;
+  const was=on; on=v!==false; vis();
   if(off)off.hidden=on;
   if(btn){btn.textContent=on?'⏻ 켜짐':'⏻ 꺼짐';btn.classList.toggle('off',!on)}
   if(was&&!on){try{if(typeof G!='undefined'&&G&&sc=='play'&&!AR)sv(0)}catch(e){}try{AC&&AC.suspend()}catch(e){}}
@@ -90,7 +91,7 @@ function build(){
   apply(on);
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build);else build();
-check();setInterval(check,15000);
+check();setInterval(check,15000);setInterval(vis,300);
 addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
 })();
 </script>
