@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="color-scheme" content="dark"><title>리부트 김해 - 오염을 걷어 내고, 김해를 다시 푸르게</title>
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="color-scheme" content="dark"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>리부트 김해 - 오염을 걷어 내고, 김해를 다시 푸르게</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--ac:#77ddcc;--sb:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -32,13 +32,16 @@ input{padding:10px;font-size:16px;border-radius:8px;border:2px solid var(--ac);b
 <script>
 /* ===== 전원 버튼: 비밀번호로 켜고 끄기 (육군 훈련 게임과 같은 방식, 같은 비밀번호) ===== */
 (()=>{
+/* 캐시 무효화: 배포 버전이 바뀌면 ?v= 쿼리로 한 번 새로 받아 옛 파일이 남지 않게 함 */
+const BUILD='20261229b';
+try{const u=new URL(location.href);if(u.searchParams.get('v')!==BUILD){u.searchParams.set('v',BUILD);location.replace(u.href);return}}catch(e){}
 const API='https://jong9.pages.dev/api/power';
 let on=true,btn,off,bg,form,pw,err,title,go;
 const raf=window.requestAnimationFrame.bind(window);
 window.requestAnimationFrame=cb=>raf(t=>on?cb(t):window.requestAnimationFrame(cb));
 ['keydown','keyup','pointerdown','pointermove','touchstart','touchmove','mousedown','mousemove','click','wheel','contextmenu']
   .forEach(t=>addEventListener(t,e=>{if(!on&&!(bg&&bg.contains(e.target))&&e.target!==btn){e.stopImmediatePropagation();e.stopPropagation()}},{capture:true,passive:false}));
-function vis(){if(!btn)return;const playing=document.body.classList.contains('pl')||document.body.classList.contains('mg');const titleScreen=!!document.getElementById('sid');btn.style.display=(!on||(titleScreen&&!playing))?'':'none'}
+function vis(){if(!btn)return;let playing=document.body.classList.contains('pl')||document.body.classList.contains('mg');try{if(typeof sc!='undefined'&&sc&&sc!='title')playing=true}catch(e){}const ov=document.getElementById('ov'),sid=document.getElementById('sid');const titleScreen=!!sid&&!!ov&&ov.style.display!='none'&&sid.offsetParent!==null;btn.style.display=(!on||(titleScreen&&!playing))?'block':'none'}
 function apply(v){
   const was=on; on=v!==false; vis();
   if(off)off.hidden=on;
@@ -50,7 +53,7 @@ function close(){bg.hidden=true;pw.value='';err.textContent=''}
 function check(){fetch(API+'?target=reboot',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(d)apply(d.on)}).catch(()=>{})}
 function build(){
   const st=document.createElement('style');
-  st.textContent='#rpgPwrBtn{position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:9998;padding:9px 14px;border-radius:999px;border:1px solid #ffffff55;background:rgba(10,18,36,.85);color:#fff;font-weight:700;font-size:14px;cursor:pointer;font-family:inherit;touch-action:manipulation}'
+  st.textContent='#rpgPwrBtn{display:none;position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:9998;padding:9px 14px;border-radius:999px;border:1px solid #ffffff55;background:rgba(10,18,36,.85);color:#fff;font-weight:700;font-size:14px;cursor:pointer;font-family:inherit;touch-action:manipulation}'
   +'#rpgPwrBtn.off{opacity:.75}'
   +'body.pl #rpgPwrBtn:not(.off),body.mg #rpgPwrBtn:not(.off){display:none!important}'
   +'#rpgPwrOff{position:fixed;inset:0;z-index:9997;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;background:rgba(5,10,25,.96);color:#fff;font-family:Pretendard,"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;touch-action:manipulation}'
@@ -92,7 +95,8 @@ function build(){
   apply(on);
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build);else build();
-check();setInterval(check,15000);setInterval(vis,300);
+check();setInterval(check,15000);setInterval(vis,200);
+try{new MutationObserver(vis).observe(document.body,{attributes:true,attributeFilter:['class']})}catch(e){}
 addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
 })();
 </script>
